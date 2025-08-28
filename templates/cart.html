@@ -1,0 +1,66 @@
+{% extends "master.html" %}
+{% block main_content %}
+<div class="container mt-4">
+    <h2 class="mb-4" style="color:#333;">Your Cart</h2>
+
+    <!-- Cart Items -->
+    <div class="card mb-3" v-for="(item, index) in cart_list" :key="item.id"
+         style="border-radius:12px; overflow:hidden; box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+        <div class="row no-gutters align-items-center">
+            
+            <!-- Image -->
+            <div class="col-md-3 text-center p-2">
+                <img :src="'/static/uploads/' + item.image"
+                     :alt="item.title"
+                     class="img-fluid"
+                     style="max-height:150px; border-radius:8px;">
+            </div>
+
+            <!-- Product Details -->
+            <div class="col-md-6">
+                <div class="card-body">
+                    <h5 class="card-title" style="font-weight:600; color:#333;">[[ item.title ]]</h5>
+                    <p class="card-text mb-1" style="font-size:0.9rem; color:#666;">
+                        <small>Category: [[ item.category ]]</small>
+                    </p>
+                    <p class="card-text mb-1" style="font-size:0.9rem; color:#444;">
+                        [[ item.description ]]
+                    </p>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="col-md-3 text-center">
+                <div class="card-body">
+                    <div class="    input-group mb-2" style="max-width:120px; margin:auto;">
+                        <div class="input-group-prepend">
+                            <button class="btn btn-outline-secondary" type="button"
+                                    @click="decreaseQty(item)">-</button>
+                        </div>
+                        <input type="text" class="form-control text-center" v-model="item.qty" readonly>
+                        <div class="input-group-append">
+                            <button class="btn btn-outline-secondary" type="button"
+                                    @click="increaseQty(item)">+</button>
+                        </div>
+                    </div>
+                    <button @click="removeCartItem(index)" 
+                            style="color:white; background:#ff2525; border:none; padding:6px 12px; border-radius:6px; color:#ffffff; cursor:pointer;">
+                        Remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Button -->
+    <div class="row justify-content-end" v-if="cart_list.length > 0">
+        <div class="col-md-4 text-right">
+            <button @click="checkout" 
+                    style="width:100%; padding:12px; border:none; border-radius:8px; font-weight:600; font-size:1rem;
+                           background:linear-gradient(90deg,#ff4e50,#ff1c1c); color:#fff; cursor:pointer;">
+                Proceed to Checkout 🚀
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

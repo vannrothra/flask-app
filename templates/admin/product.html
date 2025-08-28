@@ -1,0 +1,200 @@
+{% extends "admin/admin_master.html" %}
+{% block admin_content %}
+
+    <div id="app_product" class="d-flex flex-column">
+        <div class="container-fluid">
+            <!-- Page Heading -->
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-0" style="color:#ff1c1c">Products</h1>
+                <div @click="showAddModal"
+                     class="d-none d-sm-inline-block btn btn-sm shadow-sm"
+                     style="background:linear-gradient(90deg,#ff4e50,#ff1c1c);color:#fff;border:none">
+                    <i class="fas fa-plus fa-sm text-white-50"></i> Add Product
+                </div>
+            </div>
+
+            <!-- Products Table -->
+            <table class="table table-bordered table-striped shadow-sm"
+                   style="background:#fff;border-radius:8px;overflow:hidden">
+                <thead style="background:linear-gradient(90deg,#ff4e50,#ff1c1c);color:#fff">
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Image</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr v-for="product in products" :key="product.id">
+                    <td>[[ product.id ]]</td>
+                    <td>[[ product.name ]]</td>
+                    <td>[[ product.category ]]</td>
+                    <td>$[[ product.price ]]</td>
+                    <td>
+                        <img :src="product.image ? '/static/uploads/' + product.image : ''"
+                             alt="image" width="80" height="50"
+                             style="border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,.2)">
+                    </td>
+                    <td>
+                        <button class="btn btn-sm mr-1"
+                                style="background:linear-gradient(90deg,#ff4e50,#ff1c1c);color:#fff;border:none"
+                                @click="showEditModal(product)">Edit</button>
+                        <button class="btn btn-sm"
+                                style="background:#dc3545;color:#fff;border:none"
+                                @click="deleteProduct(product.id)">Delete</button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+
+            <!-- Add/Edit Modal -->
+            <div class="modal fade" id="productModal" tabindex="-1" role="dialog">
+                <div class="modal-dialog" role="document">
+                    <div class="modal-content" style="border-radius:12px;overflow:hidden">
+                        <form @submit.prevent="saveProduct">
+                            <div class="modal-header"
+                                 style="background:linear-gradient(90deg,#ff4e50,#ff1c1c);color:#fff">
+                                <h5 class="modal-title">[[ modalTitle ]]</h5>
+                                <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
+                            </div>
+                            <div class="modal-body" style="background:#fdfdfd">
+                                <div class="form-group">
+                                    <label style="color:#ff1c1c">Name</label>
+                                    <input type="text" class="form-control" v-model="selectedProduct.name" required>
+                                </div>
+                                <div class="form-group">
+                                    <label style="color:#ff1c1c">Category</label>
+                                    <input type="text" class="form-control" v-model="selectedProduct.category" required>
+                                </div>
+                                <div class="form-group">
+                                    <label style="color:#ff1c1c">Price</label>
+                                    <input type="number" class="form-control" v-model="selectedProduct.price" required>
+                                </div>
+                                <div class="form-group">
+                                    <label style="color:#ff1c1c">Image</label>
+                                    <input type="file" class="form-control" @change="onFileChange">
+                                    <div v-if="selectedProduct.image && !file" class="mt-2">
+                                        <img :src="'/static/uploads/' + selectedProduct.image" width="100"
+                                             alt="current"
+                                             style="border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,.2)">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer" style="background:#f8f9fa">
+                                <button type="submit"
+                                        class="btn"
+                                        style="background:linear-gradient(90deg,#ff4e50,#ff1c1c);color:#fff;border:none">
+                                    Save
+                                </button>
+                                <button type="button" class="btn"
+                                        style="background:#6c757d;color:#fff;border:none"
+                                        data-dismiss="modal">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const {createApp, ref} = Vue;
+
+        createApp({
+            delimiters: ['[[', ']]'],
+            setup() {
+                const products = ref({{ products|tojson|safe }});
+                const selectedProduct = ref({});
+                const modalTitle = ref('Add Product');
+                const file = ref(null);
+
+                const showAddModal = () => {
+                    selectedProduct.value = {};
+                    file.value = null;
+                    modalTitle.value = "Add Product";
+                    $('#productModal').modal('show');
+                };
+
+                const showEditModal = (product) => {
+                    selectedProduct.value = {...product};
+                    file.value = null;
+                    modalTitle.value = "Edit Product";
+                    $('#productModal').modal('show');
+                };
+
+                const onFileChange = (event) => {
+                    file.value = event.target.files[0];
+                };
+
+                const saveProduct = () => {
+                    const formData = new FormData();
+                    formData.append('name', selectedProduct.value.name);
+                    formData.append('category', selectedProduct.value.category);
+                    formData.append('price', selectedProduct.value.price);
+
+                    if (file.value) formData.append('image', file.value);
+                    if (selectedProduct.value.id) formData.append('current_image', selectedProduct.value.image || '');
+
+                    const url = selectedProduct.value.id ? '/products/edit/' + selectedProduct.value.id : '/products/add';
+
+                    fetch(url, {
+                        method: 'POST',
+                        body: formData
+                    })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.success) {
+                                Swal.fire('Success', data.message, 'success');
+                                if (!selectedProduct.value.id) {
+                                    products.value.push(data.product);
+                                } else {
+                                    const index = products.value.findIndex(p => p.id === selectedProduct.value.id);
+                                    if (index !== -1) products.value[index] = {
+                                        ...selectedProduct.value,
+                                        image: data.product.image
+                                    };
+                                }
+                                $('#productModal').modal('hide');
+                                file.value = null;
+                                selectedProduct.value = {};
+                            }
+                        });
+                };
+
+                const deleteProduct = (id) => {
+                    Swal.fire({
+                        title: 'Are you sure?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Yes, delete!',
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            fetch('/products/delete/' + id, {method: 'POST'})
+                                .then(res => res.json())
+                                .then(data => {
+                                    if (data.success) {
+                                        Swal.fire('Deleted!', data.message, 'success');
+                                        products.value = products.value.filter(p => p.id !== id);
+                                    }
+                                });
+                        }
+                    });
+                };
+
+                return {
+                    products,
+                    selectedProduct,
+                    modalTitle,
+                    showAddModal,
+                    showEditModal,
+                    saveProduct,
+                    deleteProduct,
+                    file,
+                    onFileChange
+                };
+            }
+        }).mount('#app_product');
+    </script>
+{% endblock %}

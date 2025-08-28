@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Fruitamin Store</title>
+    {% include "style.html" %}
+</head>
+<body style="margin:0; font-family:Arial, sans-serif; background-color:#f8f9fa;">
+
+<div id="app">
+    <!-- NAVBAR -->
+    <div class="container-fluid p-0 m-0">
+        <nav style="display:flex; align-items:center; justify-content:space-between; padding:14px 28px; 
+                    background:linear-gradient(90deg, #ff4e50, #ff1c1c); color:#fff;">
+
+            <!-- Brand -->
+            <a href="/" style="text-decoration:none; font-size:1.5rem; font-weight:bold; color:#fff;">
+                Fruitamin Store
+            </a>
+
+            <!-- Links -->
+            <div style="display:flex; align-items:center; gap:24px;">
+                <a href="/" style="text-decoration:none; color:#fff; font-weight:500; font-size:1rem;">Catalog</a>
+                <a href="/support" style="text-decoration:none; color:#fff; font-weight:500; font-size:1rem;">Support</a>
+            </div>
+
+            <!-- Search + Cart -->
+            <div style="display:flex; align-items:center; gap:12px;">
+                <input type="search" placeholder="Category, Title" aria-label="Search"
+                       style="padding:7px 12px; border:1px solid #fff; border-radius:6px; font-size:0.9rem; outline:none; background:#fff; color:#333;"/>
+                
+                <a href="/cart"
+                   style="padding:7px 14px; background:#fff; border-radius:6px; text-decoration:none; font-size:0.9rem; 
+                          color:#ff1c1c; font-weight:600; transition:all .3s;">
+                    Cart([[ cart_list.length ]])
+                </a>
+            </div>
+        </nav>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="container" style="padding:28px;">
+        {% block main_content %}{% endblock %}
+    </div>
+
+    <!-- FOOTER -->
+    <footer style="margin-top:40px; background:linear-gradient(90deg, #ff1c1c, #ff4e50); color:#fff; padding:20px 24px; text-align:center;">
+        <div style="margin-bottom:10px; font-size:0.95rem;">
+            © 2025 FakeStore. All rights reserved.
+        </div>
+        <div style="display:flex; justify-content:center; gap:24px; font-size:0.9rem;">
+            <a href="/" style="text-decoration:none; color:#fff;">Home</a>
+            <a href="/support" style="text-decoration:none; color:#fff;">Support</a>
+            <a href="/cart" style="text-decoration:none; color:#fff;">Cart</a>
+        </div>
+    </footer>
+</div>
+
+{% include "script.html" %}
+
+<script>
+/* Vue setup (same logic as before) */
+const { createApp, ref, computed, onMounted } = Vue;
+
+createApp({
+  delimiters: ['[[', ']]'],
+  setup() {
+    const cart_list = ref(JSON.parse(localStorage.getItem('cart') ?? '[]'));
+    const cartCount = computed(() =>
+      cart_list.value.reduce((total, item) => total + (item.qty || 1), 0)
+    );
+
+    const searchQuery = ref('');
+    const priceLimit = ref(500);
+    const selected_product = ref({});
+    const quantity = ref(1);
+
+    const products = ref({{ products|default([])|tojson|safe }});
+    const product = ref({{ product|default({})|tojson|safe }});
+
+    const subtotal = computed(() =>
+      cart_list.value.reduce((sum, item) => sum + item.price * item.qty, 0).toFixed(2)
+    );
+    const shipping = computed(() => cart_list.value.length > 0 ? 5.99 : 0);
+    const tax = computed(() => (parseFloat(subtotal.value) * 0.1).toFixed(2));
+    const total = computed(() =>
+      (parseFloat(subtotal.value) + shipping.value + parseFloat(tax.value)).toFixed(2)
+    );
+
+    const filteredProducts = computed(() =>
+      products.value.filter(p =>
+        p.title.toLowerCase().includes(searchQuery.value.toLowerCase()) &&
+        p.price <= priceLimit.value
+      )
+    );
+
+    const addToCart = (item = product.value) => {
+      if (quantity.value < 1) {
+        alert('Quantity must be at least 1');
+        return;
+      }
+      const existing = cart_list.value.find(p => p.id === item.id);
+      if (existing) {
+        existing.qty += quantity.value;
+      } else {
+        cart_list.value.push({ ...item, qty: quantity.value });
+      }
+      localStorage.setItem('cart', JSON.stringify(cart_list.value));
+      Swal.fire({
+        icon: 'success',
+        title: 'Added to Cart',
+        text: `${item.name} x${quantity.value} added.`,
+        timer: 1200,
+        showConfirmButton: false
+      });
+    };
+
+    const removeCartItem = (index) => {
+      Swal.fire({
+        title: 'Are you sure?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, remove it!',
+        cancelButtonText: 'Cancel',
+      }).then(result => {
+        if (result.isConfirmed) {
+          cart_list.value.splice(index, 1);
+          localStorage.setItem('cart', JSON.stringify(cart_list.value));
+        }
+      });
+    };
+
+    const increaseQty = (item) => {
+      if (item.qty < 10) {
+        item.qty++;
+        localStorage.setItem('cart', JSON.stringify(cart_list.value));
+      }
+    };
+
+    const decreaseQty = (item, index) => {
+      if (item.qty > 1) {
+        item.qty--;
+        localStorage.setItem('cart', JSON.stringify(cart_list.value));
+      } else {
+        Swal.fire({
+          title: 'Are you sure?',
+          text: 'This will remove the item from your cart.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Yes, remove it!',
+          cancelButtonText: 'Cancel',
+        }).then(result => {
+          if (result.isConfirmed) {
+            cart_list.value.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart_list.value));
+          }
+        });
+      }
+    };
+
+    const showProductDetail = (p) => {
+      selected_product.value = p;
+      $('#productModal').modal('show');
+    };
+
+    const isCartModalVisible = ref(false);
+    const showCartModal = () => { isCartModalVisible.value = true; };
+    const proceedToPurchase = () => {
+      isCartModalVisible.value = false;
+      window.location.href = "/cart";
+    };
+
+    const checkout = () => { window.location.href = "/checkout"; };
+
+    onMounted(() => {
+      console.log("Cart loaded:", cart_list.value);
+      const form = document.getElementById('checkoutForm');
+      if (form) {
+        form.addEventListener('submit', () => {
+          const cartDataInput = document.getElementById('cart_data');
+          if (cartDataInput) {
+            cartDataInput.value = JSON.stringify(cart_list.value);
+          }
+        });
+      }
+    });
+
+    return {
+      cart_list, cartCount, products, product, selected_product, searchQuery, priceLimit,
+      filteredProducts, quantity, addToCart, removeCartItem, increaseQty, decreaseQty,
+      showProductDetail, subtotal, shipping, tax, total, isCartModalVisible,
+      showCartModal, proceedToPurchase, checkout
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
